@@ -1,0 +1,29 @@
+{
+  "format": "mazebits-gui-simulations-v1",
+  "date": "2026-12-01",
+  "simulator": "Vivado 2024.1 / XSim",
+  "method": "launch_simulation -simset <name> -mode behavioral; setup sourced twice",
+  "status": "pass",
+  "pass_markers": [
+    "PASS_NAVIGATION checks=202 bounds=4 legal_moves=4 wall=1 loop=1 goal=1 start_goal=1 limit=1 snapshot=1 restart=1 stale_done=1 reset=1 pacing=1",
+    "PASS_BUTTONS checks=14 width=5 thresholds=1,4",
+    "PASS_EDITOR checks=619 wall_cells=64 boundaries=8 priorities=4",
+    "PASS_NAVIGATION_TOP checks=34 controls=1 snapshot=1 independent=1 restart=1 held_press=1 cancel=1 overlap=1 reset=1 mode_exit_mask=1",
+    "PASS_NAVIGATION_VGA frames=3 pixels=1260000 active_pixels=921600 glyph_pixels=11088 snapshots=2"
+  ],
+  "source_sha256": {
+    "scripts/add_vivado_testbenches.tcl": "5f8adec3e58610d4c4eca507b26babe80a7943103c99efc2020bd1bb10d5ee7d",
+    "scripts/create_navigation_project.tcl": "e5a33a0e8646298c7a626ab37a314de06fad26e2dcbec6b6716bce82cc832a68",
+    "tb/tb_maze_navigation.sv": "276794f9ea40718de3b6113ad1d4f2f8136cdcd0e9d02bfbbb6c6e7925ae208a",
+    "tb/tb_button_conditioner.sv": "dadf1da7ee33ae9e246c040e8ab75fbf5f1ed1884526a626518b74a97805ea7e",
+    "tb/tb_maze_editor.sv": "2f425a1b9c6849df9b31a5a14c8be65edf613c7785ab151e834fa1d3d5b24a84",
+    "tb/tb_navigation_top.sv": "461fc26f1bd963782218b8bd36f24b9eea1f7031bae7d6fbfed539f10ccda90f",
+    "tb/tb_navigation_vga.sv": "1e30f603926b5fdc37765e46faebb6fc8dc416b69e48b095a6be15bf435a3376",
+    "rtl/maze_navigation.v": "10c4445d14f5880affc3feb9869474a205f7eb418977bbf2e4fec39be6b3b397",
+    "rtl/button_conditioner.v": "af905e01af1710ebf46761e316c70f65cc5f1d1b09be81d5c32dca9ffd7eb750",
+    "rtl/maze_editor.v": "724377d3af46218d29fdca2d6bd9051a41aa20539eff3452a9c49e20321e1491",
+    "rtl/mazebits_navigation_top.v": "906c5807973d67febc5439546113922537b1785f8d07327814c107c08c1b4c2f",
+    "rtl/maze_navigation_vga.v": "dc1f4a1036b2069bec61d8c3011ab10fb6b4973d09c8fe1dcb8cd96ad8c06abe"
+  },
+  "scope": "Five existing control/rendering benches; real CNN numeric inference was not rerun by this change."
+}

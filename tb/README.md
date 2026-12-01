@@ -68,3 +68,7 @@ Run `python scripts/run_navigation.py --sim xsim --vivado-bin C:/Xilinx/Vivado/2
 - `tb_navigation_cnn.sv`: both real precision engines in one elaboration; all actions, signed scores, positions, trails, totals, outcomes, reset/restart and snapshots match four frozen Python/scalar-checked scenarios.
 
 The real-CNN test uses generated specializations of the unchanged authored engine; the stub test never substitutes for this numerical check. See [Step 6](../docs/step-06.md) and [evidence](../results/navigation/README.md).
+
+## Vivado GUI simulation sets
+
+The navigation GUI project includes five independently runnable simulation sets for navigation, buttons, editing, board controls and VGA. See [Step 10](../docs/step-10.md) for setup, selecting the active test, waveforms and the separate real-CNN verification command.

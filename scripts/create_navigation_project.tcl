@@ -86,6 +86,7 @@ proc mazebits_open_navigation_project {model_set} {
         [get_property TOP [get_filesets sources_1]] ne "mazebits_navigation_top"} {
         error "Existing project part or top does not match the verified design"
     }
+    source [file join $repo scripts add_vivado_testbenches.tcl]
     puts "MazeBits $model_set navigation project ready: $xpr"
     return $xpr
 }
