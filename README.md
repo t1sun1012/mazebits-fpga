@@ -1,150 +1,219 @@
-# MazeBits
+# MazeBits FPGA
 
-Interactive FPGA maze navigation with a learned policy, VGA visualization, and an 8-bit versus 4-bit quantization comparison.
+**Interactive maze navigation on an FPGA: comparing 8-bit and 4-bit neural policies.**
 
-MazeBits is an EC311 project for the Nexys A7-100T. The board design lets users edit an 8x8 maze with switches and buttons and compare two quantized neural policies on a VGA display. All three team members collaborate through shared implementation, reviews, and testing.
+An EC311 project that combines machine learning, fixed-point Verilog inference, physical maze editing, and a side-by-side VGA demonstration.
 
-## Current status
+## Team members
 
-**Step 8 integrates the improved models into the FPGA.** The seven-scenario real dual-CNN simulation passes 157 decisions and 628 exact score comparisons. The user confirmed on the physical board that the new 8-bit policy solves the previously failed 26-move detour; the 4-bit policy still loops there. Open-maze and single-column detour checks also match the new reference; restart, cancellation, and zero-step overlap controls pass. [Step 8](docs/step-08.md) provides the separate bitstream/project paths and physical test instructions. [Verification evidence](results/navigation-structured/README.md) distinguishes simulation, implementation, and physical observations.
+- Yuzhe Sun
+- Jack Xue
+- Tyler Chen
 
-**Step 7 improves the base CNN.** With the same architecture and parameter count, structured-maze validation success rises from 76.56% to 99.44% in FP32, from 76.46% to 99.29% at 8 bits, and from 65.75% to 84.38% at 4 bits. Original-layout validation also improves for all three precisions. [Results and known failures](results/policy-improvement/README.md) include paired comparisons and complete traces. [Step 7](docs/step-07.md) explains reproduction. The improved bundles remain separate from the physically tested Step 6 checkpoint below; Step 8 prepares their hardware deployment.
+All three team members work together on implementation, review, testing, and the demonstration.
 
-**Step 6 implemented: paired neural navigation and VGA comparison.** Both real CNNs match the Python fixed-point reference over complete maze episodes. The integrated controller and display pass simulation, and a combined FPGA bitstream is generated locally. The user reported that Step 5 passed its physical board test. Step 6 also passes the open-maze and detour board checks: both models reach the open goal in 14 attempts; on the detour, 8-bit reaches the goal in 21 attempts while 4-bit stops blocked after 4. Restart, cancellation, and zero-step start/goal overlap also passed as reported by the user. [The board-test log](results/navigation/board-test.json) separates physical evidence from simulation.
+## Project demo video
 
-## Evaluation report
+**Demo video: link pending.**
 
-[Download the five-page PDF](output/pdf/MazeBits_Quantization_Evaluation.pdf) or read the [Markdown report](docs/quantization-evaluation.md). The improved W8A8/W4A4 comparison covers paired navigation outcomes, maze-family and path-distance groups, nominal inference latency, packed storage, routed resources, verification, and physical checks. It uses validation results; reserved test partitions remain unevaluated. [Reproducible report data and charts](results/evaluation/README.md) bind the report to its evidence.
+## Project overview
 
-## Original checkpoint: physical maze comparison
+MazeBits lets a user build an 8×8 maze using the FPGA board's switches and buttons. Two agents then navigate the same map independently: one uses an 8-bit CNN and the other uses a 4-bit version of the same trained network. A VGA monitor displays their paths, outcomes, attempted moves, and inference cycle counts.
 
-![Physical FPGA detour comparison on the VGA monitor](results/navigation/hardware/detour.jpg)
+The project explores a practical question for embedded robot navigation: **how much memory and hardware can lower-precision inference save, and what does that cost in navigation reliability?** This is a grid-navigation demonstration, rather than a physical robot controller.
 
-Actual VGA monitor photograph supplied after the physical board test. The 8-bit model reaches the goal in 21 attempts; the 4-bit model stops blocked after 4. The [open-maze photograph](results/navigation/hardware/open-maze.jpg) shows both models succeeding in 14 attempts. Published copies preserve the original image pixels and omit camera location metadata.
+A laptop trains the CNN on CPU using **imitation learning from breadth-first-search (BFS) examples**. Training is followed by post-training quantization, weight export, Python integer-reference checks, and Verilog simulation. Once the board is programmed, **both networks run entirely on the FPGA**; the laptop is not calculating the agents' moves. BFS is used to generate labels and evaluate routes, not to help the agents during FPGA inference.
 
-Arrows move the editor cursor; center applies an edit. SW1:SW0 selects 00=WALL, 01=START, 10=GOAL, or 11=VIEW. In VIEW, press Center to start or restart both models from the same edited scenario. Returning to an edit mode stops both agents and preserves the map. CPU RESET clears the map.
+The CNN takes three binary 8×8 planes—walls, current agent position, and goal—and produces scores for up, right, down, and left. It has eight 3×3 convolution/ReLU layers with 16 channels, followed by a 1×1 action head: **16,756 parameters**. W8A8 and W4A4 denote weight and hidden-activation widths. Biases, accumulators, and final scores remain 32-bit signed values.
 
-Each panel shows its own agent, trail, outcome, attempted actions (TRIES), and accumulated inference cycles (CYC HEX). Both precisions use the same serial schedule. An intentional 200 ms pause makes movement visible and is excluded from the cycle totals.
+![Earlier MazeBits board demonstration: 8-bit reaches the goal while 4-bit is blocked](results/navigation/hardware/detour.jpg)
 
-| Verified scenario | W8A8 | W4A4 |
-|---|---|---|
-| Open maze | Goal, 14 attempts | Goal, 14 attempts |
-| Detour | Goal, 21 attempts | Blocked, 4 attempts |
-| Disconnected goal | Loop, 4 attempts | Loop, 3 attempts |
-| Start equals goal | Goal, 0 attempts | Goal, 0 attempts |
+*Physical VGA photograph of the original Step 6 model: 8-bit GOAL / 021 and 4-bit BLOCKED / 004. The improved model described below produces 8-bit GOAL / 021 and 4-bit LOOP / 008 on this detour. This photograph documents the earlier checkpoint.*
 
-~~~powershell
-python scripts/run_navigation.py --sim xsim --vivado-bin C:/Xilinx/Vivado/2024.1/bin
-python scripts/run_navigation_vivado.py --stage bitstream --vivado C:/Xilinx/Vivado/2024.1/bin/vivado.bat
-~~~
+## How to run the project
 
-Read [Step 6 and board-test instructions](docs/step-06.md), [navigation VGA layout](docs/navigation-vga-layout.md), and [verification/implementation evidence](results/navigation/README.md). The original local bitstream is `runs/vivado/navigation/mazebits_navigation.bit`; its GUI project is `runs/vivado/navigation_gui/mazebits_navigation.xpr`. The improved model uses `runs/vivado/navigation-structured/mazebits_navigation_structured.bit` and `runs/vivado/navigation_structured_gui/mazebits_navigation_structured.xpr`. The editor-only Step 5 version remains available separately.
+### Hardware and software
 
-## Learned policy baseline
+- Nexys 4 DDR / Nexys A7-100T board targeting **`xc7a100tcsg324-1`**, using the supplied Nexys 4 DDR pin reference. See [board constraints](docs/board-constraints.md).
+- Programming USB cable, VGA cable, and a monitor with a VGA input.
+- **Vivado 2024.1**, including Artix-7 device support and XSim.
+- **Python 3.12**. The HDL/build runners use only Python's standard library. Training and Python model evaluation additionally use [requirements.txt](requirements.txt).
 
-Both quantized models retain the same Step 3 checkpoint and train-only calibration.
+The commands below assume a Windows checkout at `X:/Desktop/EC_311/Project`. Substitute your own repository and Vivado installation paths if needed. Use a local or mapped-drive working directory rather than a UNC path for the Windows Xilinx batch launchers.
 
-| Validation result | FP32 | W8A8 | W4A4 |
-|---|---:|---:|---:|
-| Goal-reaching runs | 3,598 / 3,600 | 3,598 / 3,600 | 3,517 / 3,600 |
-| Navigation success | 99.9444% | 99.9444% | 97.6944% |
-| Logical parameter bytes | 67,024 | 17,152 | 8,840 |
+### 1. Obtain the source
 
-W4A4 reduces the packed parameter payload by 48.46% relative to W8A8, with a 2.25 percentage-point reduction in navigation success. Routed resource and timing measurements for the minimal board test are below. The test partition is reserved.
+```powershell
+git clone https://github.com/t1sun1012/mazebits-fpga.git X:/Desktop/EC_311/Project
+cd X:/Desktop/EC_311/Project
+git switch step-11-project-readme
+```
 
-![Precision comparison](results/quantization/comparison.png)
+For an existing checkout, fetch and switch to this branch instead of cloning into the existing directory. The branch includes the improved models and the GUI testbench setup. The exported model memories are committed; running the FPGA demo does not require regenerating the dataset or retraining.
 
-## Verilog inference
+### 2. Build the improved FPGA bitstream
 
-| Routed board-test metric | W8A8 | W4A4 |
+Run from the repository root:
+
+```powershell
+python scripts/run_navigation_vivado.py --model-set structured --stage bitstream --vivado C:/Xilinx/Vivado/2024.1/bin/vivado.bat
+```
+
+The resulting programming file is:
+
+```text
+runs/vivado/navigation-structured/mazebits_navigation_structured.bit
+```
+
+**Keep `--model-set structured` in the command.** Omitting it selects the original checkpoint. Generated bitstreams, checkpoints, and Vivado projects are local build products under `runs/` and are not included in GitHub.
+
+### 3. Open the Vivado project
+
+After the build has staged the model files, enter these commands in Vivado's **Tcl Console**:
+
+```tcl
+cd {X:/Desktop/EC_311/Project}
+set mazebits_model_set structured
+source scripts/create_navigation_project.tcl
+```
+
+This creates or opens:
+
+```text
+runs/vivado/navigation_structured_gui/mazebits_navigation_structured.xpr
+```
+
+The **Design Sources** hierarchy contains `mazebits_navigation_top` and its modules. The **Simulation Sources** hierarchy contains five ready-to-run test sets. The project is separate from the batch implementation output; to inspect the already routed design and its resources, open `runs/vivado/navigation-structured/routed.dcp` in a separate Vivado session.
+
+### 4. Program and run the board
+
+1. Connect the board's programming USB port and VGA output. Power the board and select the monitor's VGA input.
+2. In Vivado, choose **Open Hardware Manager → Open Target → Auto Connect**.
+3. Select the XC7A100T device, choose **Program Device**, and select `mazebits_navigation_structured.bit` from the build directory above. Leave the debug probes field empty.
+4. Set **SW1:SW0 = 00** and press **CPU RESET** to clear the map.
+5. Set **SW1:SW0 = 11** and press the **Center** button to run both policies.
+6. On the default open maze, both panels should finish with **GOAL / TRIES 014 / CYC HEX 02AF420E**.
+
+### Board controls and display
+
+| SW1:SW0 | Mode | Arrow buttons | Center button |
+|---|---|---|---|
+| `00` | WALL | Move the editor cursor | Toggle a wall; endpoints stay free |
+| `01` | START | Move the editor cursor | Place the start and clear any wall there |
+| `10` | GOAL | Move the editor cursor | Place the goal and clear any wall there |
+| `11` | VIEW | Editing disabled | Start or restart both agents |
+
+The direction buttons are the physical Up, Right, Down, and Left buttons around Center. **CPU RESET** clears the map. Leaving VIEW cancels navigation while keeping the map editable.
+
+- **S / G / A:** start, goal, and current agent; colored cells show the trail.
+- **GOAL:** the agent reached the goal.
+- **BLOCKED:** the chosen action hit a wall or boundary.
+- **LOOP:** the agent revisited a cell; the controller stops the run.
+- **TRIES:** decimal attempted-move count. Failed attempts count too.
+- **CYC HEX:** accumulated CNN inference cycles, displayed in hexadecimal. Divide its decimal value by 100,000,000 for nominal inference time in seconds.
+
+Both networks take **3,217,153 cycles per decision**, or **32.17153 ms at 100 MHz**. Their serial datapaths have the same schedule despite different arithmetic widths. A deliberate 200 ms animation pause makes the movement visible and is excluded from CYC HEX.
+
+See [Step 8](docs/step-08.md) for the detour and long-detour button sequences, expected results, and restart/cancellation checks.
+
+### Run simulations
+
+In Vivado, expand **Simulation Sources**, make a test set active, and choose **Run Simulation → Run Behavioral Simulation**. `sim_navigation` is the default; a successful run prints `PASS_NAVIGATION checks=202 ...`.
+
+| Simulation set | Purpose |
+|---|---|
+| `sim_navigation` | Movement, failures, completion, restart, and cycle totals |
+| `sim_buttons` | Debouncing and press pulses |
+| `sim_editor` | Maze editing, boundaries, and endpoint protection |
+| `sim_board_controls` | Integrated controls using deterministic CNN stubs |
+| `sim_vga` | Complete raster frames, displayed state, and snapshots |
+
+For an existing project without these sets, source `scripts/add_vivado_testbenches.tcl` in its Tcl Console. [Step 10](docs/step-10.md) explains test selection and waveform inspection.
+
+For numerical verification of **both real improved CNNs**, run:
+
+```powershell
+python scripts/run_rtl.py --model-set structured --sim xsim --vivado-bin C:/Xilinx/Vivado/2024.1/bin --bits 8 4
+python scripts/run_navigation.py --model-set structured --sim xsim --vivado-bin C:/Xilinx/Vivado/2024.1/bin
+```
+
+The second command includes the real dual-CNN maze trajectories as well as navigation, board-control, and VGA tests. These checks use frozen reference vectors; retraining is unnecessary.
+
+### Optional: run the model on the laptop
+
+```powershell
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install -r requirements.txt
+.venv/Scripts/python.exe python/predict_fixed.py --bits 8 --model-dir model/cnn-structured-w8a8 --maze detour --trace
+.venv/Scripts/python.exe python/predict_fixed.py --bits 4 --model-dir model/cnn-structured-w4a4 --maze detour --trace
+```
+
+These are CPU integer-reference runs, not FPGA timing measurements. See [Step 7](docs/step-07.md) for dataset generation, CPU training, calibration, and model reproduction.
+
+## Code structure: what does what
+
+| File or directory | Responsibility |
+|---|---|
+| [`rtl/mazebits_navigation_top.v`](rtl/mazebits_navigation_top.v) | Connects physical inputs, editor, both CNNs, navigation controllers, and VGA output |
+| [`rtl/mazebits_cnn.v`](rtl/mazebits_cnn.v) | Shared parameterized fixed-point CNN engine: memory reads, multiplication, accumulation, requantization, and action selection |
+| [`rtl/maze_navigation.v`](rtl/maze_navigation.v) | Requests inference, applies actions, tracks trails/attempts/cycles, and stops on goal, blocked move, loop, or limit |
+| [`rtl/maze_editor.v`](rtl/maze_editor.v) | Maintains walls, endpoints, and cursor from button actions |
+| [`rtl/button_conditioner.v`](rtl/button_conditioner.v) | Synchronizes and debounces button inputs |
+| [`rtl/maze_navigation_vga.v`](rtl/maze_navigation_vga.v) | Generates VGA timing, two maze panels, text, paths, and metrics |
+| [`constraints/mazebits_navigation.xdc`](constraints/mazebits_navigation.xdc) | Active pin assignments, I/O standards, and clock constraints |
+| [`tb/`](tb/) | Self-checking SystemVerilog testbenches; [coverage guide](tb/README.md) |
+| [`python/mazebits/`](python/mazebits/) | Maze rules, BFS labels, input encoding, network definitions, and integer arithmetic |
+| [`python/`](python/) | Entry points for dataset generation, training, quantization, prediction, and evaluation |
+| [`model/`](model/) | Exported FP32 and integer bundles; `cnn-structured-*` are the improved models and `cnn-*` without `structured` are the original models |
+| [`test_vectors/`](test_vectors/) | Frozen inputs, expected intermediate values, scores, and maze trajectories |
+| [`scripts/`](scripts/) | Model staging, Verilog simulation, Vivado builds, GUI setup, and report generation |
+| [`results/`](results/) | Recorded evaluation, verification, implementation, and physical-board evidence |
+| [`docs/`](docs/) | Proposal, milestone guides, controls, and evaluation methodology |
+| [`output/pdf/`](output/pdf/) | Shareable evaluation report |
+| `runs/` | Ignored local build, simulator, and experiment outputs |
+
+The staging script generates separate `mazebits_cnn_w8a8.v` and `mazebits_cnn_w4a4.v` modules from the shared authored CNN engine and the selected model headers. This gives each instance its own arithmetic width and weight memories.
+
+## Results and limitations
+
+Results below refer to the **improved structured-maze checkpoint** and its combined VGA/navigation implementation.
+
+| Metric | W8A8 | W4A4 |
 |---|---:|---:|
-| LUTs | 496 | 366 |
-| Registers | 273 | 258 |
-| 36 Kb BRAM tile equivalents | 9 | 5 |
-| DSP blocks | 0 | 0 |
-| Setup slack (ns) | 1.497 | 1.757 |
-| Hold slack (ns) | 0.122 | 0.073 |
-| DRC violations | 0 | 0 |
+| Optimal-action accuracy | 99.75% | 97.54% |
+| Successful routes | 4,766 / 4,800 | 4,050 / 4,800 |
+| Route success rate | 99.29% | 84.38% |
 | Cycles per decision | 3,217,153 | 3,217,153 |
-| Latency at 100 MHz | 32.17153 ms | 32.17153 ms |
+| Nominal inference time at 100 MHz | 32.17 ms | 32.17 ms |
+| Packed parameters, including biases | 17,152 bytes | 8,840 bytes |
+| Logical activation banks | 2,048 bytes | 1,024 bytes |
+| Routed CNN LUTs | 632 | 524 |
+| Routed CNN BRAM36 equivalents | 9 | 5 |
 
-These are measurements for the button/LED wrapper with two fixed fixtures, not the final editable/VGA system. Both builds have zero DRC violations. The serial schedule gives both widths the same latency; this is not a CPU speed comparison.
+W4A4 saves **48.46% parameter storage** and **44.44% CNN BRAM equivalents**, with a **14.92 percentage-point reduction in route success** on this validation set. It does not reduce per-decision latency in the current serial architecture. Higher precision does not win on every maze: 10 validation episodes succeed only at 4 bits, while 726 succeed only at 8 bits.
 
-~~~powershell
-python scripts/run_rtl.py --sim xsim --vivado-bin C:/Xilinx/Vivado/2024.1/bin --bits 8 4
-python scripts/run_vivado.py --bits 8 4 --stage bitstream --vivado C:/Xilinx/Vivado/2024.1/bin/vivado.bat
-~~~
+Quality measurements cover **200 validation layouts, 27,084 states, and 4,800 software-evaluated episodes**. Validation performance was used to select the checkpoint; reserved test partitions remain unevaluated. These numbers are not 4,800 physical FPGA trials. Hardware observations are recorded separately: three maze demonstrations and three control checks passed on the improved bitstream.
 
-The HDL runners need only standard-library Python. Icarus Verilog is also supported with --sim iverilog. Read [Step 4](docs/step-04.md), [board controls and constraints](docs/board-constraints.md), and [implementation evidence](results/rtl/README.md).
+The complete implemented system uses **2,176 LUTs, 1,695 registers, 14.5 BRAM36 equivalents, and zero DSP blocks**. It meets the 100 MHz timing constraint with +0.603 ns setup slack and +0.042 ns hold slack. The per-CNN table excludes shared display and control logic. Nominal runtime is derived from verified cycle counts and the clock constraint; animation time is excluded. A shorter failed run is not faster successful navigation.
 
-## Try the precision comparison
+The learned policy can still choose blocked actions or loop on unfamiliar mazes. The controller detects these failures; it does not repair actions or guarantee a route.
 
-Use Python 3.12 and run from the repository root:
+## Reports and documentation
 
-~~~powershell
-python -m pip install -r requirements.txt
-python python/predict_fixed.py --bits 8 --maze detour --trace
-python python/predict_fixed.py --bits 4 --maze detour --trace
-~~~
+- [Evaluation report (PDF)](output/pdf/MazeBits_Quantization_Evaluation.pdf) and [Markdown version](docs/quantization-evaluation.md)
+- [Evaluation data and charts](results/evaluation/README.md)
+- [Improved FPGA verification and physical checks](results/navigation-structured/README.md)
+- [GUI simulation verification](results/vivado-testbenches/verification.json)
+- [Project proposal](docs/proposal.md)
+- [Step 1: maze rules and input encoding](docs/step-01.md)
+- [Step 2: initial dataset and CNN training](docs/step-02.md)
+- [Step 3: fixed-point quantization](docs/step-03.md)
+- [Step 4: Verilog inference and cycle-count derivation](docs/step-04.md)
+- [Step 5: maze editor and VGA](docs/step-05.md)
+- [Step 6: original dual-policy navigation](docs/step-06.md)
+- [Step 7: improved structured-maze training](docs/step-07.md)
+- [Step 8: improved FPGA build and board checks](docs/step-08.md)
+- [Step 10: Vivado GUI testbenches](docs/step-10.md)
+- [Benchmarking guide](docs/benchmarking.md)
 
-The committed memory bundles run immediately; dataset generation and retraining are unnecessary for this demo. On the hand-written detour, W8A8 reaches the goal in 21 moves, while W4A4 hits a wall on attempt four. These commands run CPU integer references for the original checkpoint, whose board demonstration is shown above.
-
-The floating-point baseline remains available:
-
-~~~powershell
-python python/predict.py --maze detour --trace
-~~~
-
-All policies select their raw argmax action. No BFS route or illegal-action repair assists inference.
-
-## Model and data
-
-The CNN has 16,756 parameters: eight 3x3 convolution/ReLU layers with 16 channels, followed by a 1x1 four-action head. Binary input planes represent walls, current agent position, and goal. The agent's cell selects the four action scores.
-
-Training uses BFS-guided imitation learning. The dataset contains 800 training layouts with 117,171 labeled states, 150 validation layouts with 22,029 states, and 150 reserved test layouts. Rotated and reflected copies cannot cross partitions. All equally optimal shortest-path actions remain valid targets.
-
-W8A8/W4A4 means signed 8/4-bit weights and unsigned 8/4-bit hidden activations. Biases, accumulators, and final scores remain signed 32-bit. Power-of-two scales, ties-away rounding, saturation, and every partial-sum bound are specified in [Step 3](docs/step-03.md).
-
-## Verification
-
-The latest software-test record is in [Step 8 evidence](results/navigation-structured/README.md). Step 6 checks 60 complete-loop decisions, 240 signed scores, 202 controller checks, 34 integrated control checks, and three full VGA frames. For the original Step 3/4 numerical verification, for each precision:
-
-- 133,160 intermediate/output words matched independent scalar arithmetic across eight fixtures.
-- Fresh-process replay matched all 88,116 validation score words and 3,600 trajectories.
-- Exported memory files, headers, tensor layouts, and hashes were checked.
-
-~~~powershell
-python -m unittest discover -s python/tests -v
-python python/verify_fixed_vectors.py --model-dir model/cnn-w8a8 --vectors-dir test_vectors/cnn-w8a8
-python python/verify_fixed_vectors.py --model-dir model/cnn-w4a4 --vectors-dir test_vectors/cnn-w4a4
-~~~
-
-GitHub Actions runs the unit tests, Python vector replays and RTL-vector suites for both original and improved checkpoints in Icarus Verilog, the board-control tests, the editor/VGA suites, and the navigation-control and original/improved real dual-CNN suites. A full validation replay additionally needs the generated dataset:
-
-~~~powershell
-python python/prepare_data.py --output-dir data/maze-v1
-python python/verify_fixed_point.py --output-dir runs/recheck-fixed
-~~~
-
-Reuse an existing dataset. Generated output directories must be new or empty.
-
-## Documentation
-
-- [Project proposal](docs/proposal.md): application, demonstration, and shared milestones.
-- [Step 1](docs/step-01.md): maze movement, BFS, and input encoding.
-- [Step 2](docs/step-02.md): dataset, CNN training, and floating-point results.
-- [Step 3](docs/step-03.md): integer arithmetic, calibration, exports, and comparison.
-- [Step 4](docs/step-04.md): Verilog datapath, interfaces, cycle counts, HDL verification, and routed builds.
-- [Step 5](docs/step-05.md): board-tested controls, editable map, and VGA display.
-- [Step 6](docs/step-06.md): independent neural navigation, path comparison, and board-test instructions.
-- [Step 7](docs/step-07.md): structured-maze training, improved FP32/integer candidates, and fair validation comparisons.
-- [Step 8](docs/step-08.md): improved-weight RTL verification, separate FPGA build, and board checks.
-- [Dataset audit](results/dataset/README.md) and [training evidence](results/cnn-baseline/README.md).
-- [Quantization evidence](results/quantization/README.md).
-- [Benchmarking guide](docs/benchmarking.md): inference time, packed storage, routed resources, and paired navigation quality.
-- [W8A8 bundle](model/cnn-w8a8/README.md) and [W4A4 bundle](model/cnn-w4a4/README.md).
-- [W8A8 RTL vectors](test_vectors/cnn-w8a8/README.md) and [W4A4 RTL vectors](test_vectors/cnn-w4a4/README.md).
-
-## Next checkpoint
-
-Step 6's physical checklist is complete. Step 8 verifies the improved integer models in RTL and prepares a separate VGA navigation bitstream. Its three maze board checks and all three final control checks pass, as reported by the user. The improved checkpoint is ready for final held-out evaluation and project reporting; reserved-test results have not yet been measured. Each milestone is committed and pushed on its own branch.
+Earlier milestone documents retain their original model results. Use the improved-model evaluation report and Step 8 for the current hardware comparison.
