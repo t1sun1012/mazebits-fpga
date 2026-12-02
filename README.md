@@ -14,7 +14,12 @@ All three team members work together on implementation, review, testing, and the
 
 ## Project demo video
 
-**Demo video: link pending.**
+[Watch the MazeBits project demo on YouTube](https://www.youtube.com/watch?v=KEeiyAaynp4).
+
+## Project presentation
+
+- [PowerPoint slides](Mazebit_slides_EC311_3Qu.pptx)
+- [PDF slides](Mazebit_slides_EC311_3Qu.pdf)
 
 ## Project overview
 
@@ -46,10 +51,10 @@ The commands below assume a Windows checkout at `X:/Desktop/EC_311/Project`. Sub
 ```powershell
 git clone https://github.com/t1sun1012/mazebits-fpga.git X:/Desktop/EC_311/Project
 cd X:/Desktop/EC_311/Project
-git switch step-11-project-readme
+git switch main
 ```
 
-For an existing checkout, fetch and switch to this branch instead of cloning into the existing directory. The branch includes the improved models and the GUI testbench setup. The exported model memories are committed; running the FPGA demo does not require regenerating the dataset or retraining.
+For an existing checkout, fetch and switch to `main` instead of cloning into the existing directory. The `main` branch includes the improved models and the GUI testbench setup. The exported model memories are committed; running the FPGA demo does not require regenerating the dataset or retraining.
 
 ### 2. Build the improved FPGA bitstream
 
