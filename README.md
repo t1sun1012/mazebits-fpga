@@ -21,6 +21,8 @@ All three team members work together on implementation, review, testing, and the
 - [PowerPoint slides](Mazebit_slides_EC311_3Qu.pptx)
 - [PDF slides](Mazebit_slides_EC311_3Qu.pdf)
 
+Architecture diagrams: [system](#system-architecture) and [inside each CNN](#inside-each-cnn). For the model explanation, see the [training-to-FPGA code walkthrough](#training-to-fpga-code-walkthrough).
+
 ## Project overview
 
 MazeBits lets a user build an 8×8 maze using the FPGA board's switches and buttons. Two agents then navigate the same map independently: one uses an 8-bit CNN and the other uses a 4-bit version of the same trained network. A VGA monitor displays their paths, outcomes, attempted moves, and inference cycle counts.
@@ -34,6 +36,37 @@ The CNN takes three binary 8×8 planes—walls, current agent position, and goal
 ![Earlier MazeBits board demonstration: 8-bit reaches the goal while 4-bit is blocked](results/navigation/hardware/detour.jpg)
 
 *Physical VGA photograph of the original Step 6 model: 8-bit GOAL / 021 and 4-bit BLOCKED / 004. The improved model described below produces 8-bit GOAL / 021 and 4-bit LOOP / 008 on this detour. This photograph documents the earlier checkpoint.*
+
+## Architecture
+
+The diagrams below are the original images from slides 6 and 7 of the [project presentation](Mazebit_slides_EC311_3Qu.pdf). Open either image at full size to follow the signals while explaining the design.
+
+### System architecture
+
+![MazeBits system architecture: shared maze editor and inputs feed independent 8-bit and 4-bit CNN agents, with state and metrics sent to the VGA display](docs/images/system-architecture.png)
+
+Follow the connections in [`mazebits_navigation_top.v`](rtl/mazebits_navigation_top.v). The two agents share the edited maze and the 100 MHz clock, while each has its own [`maze_navigation`](rtl/maze_navigation.v) controller and CNN instance. Each controller requests a decision, applies the returned action, and records its own path and outcome. Both agents can run at the same time and stop independently. [`maze_navigation_vga.v`](rtl/maze_navigation_vga.v) turns their states and metrics into the two display panels; the top-level module drives the status LEDs.
+
+### Inside each CNN
+
+![CNN architecture: eight convolution and ReLU layers followed by an action head and argmax; a reused serial MAC, requantizer, activation RAM banks A and B, and control FSM implement the network](docs/images/cnn-architecture.png)
+
+The upper row describes the network in [`PolicyCNN`](python/mazebits/model.py). The lower row describes its reusable hardware in [`mazebits_cnn.v`](rtl/mazebits_cnn.v): the serial multiply-accumulate (MAC) datapath builds a 32-bit sum, requantization scales and clamps hidden outputs, and activation RAM banks A and B alternate between reading one layer's inputs and storing its outputs. The control FSM sequences these operations. W8A8 and W4A4 use separate instances of this architecture with different weight and activation widths.
+
+### Training-to-FPGA code walkthrough
+
+**Generated mazes and BFS labels → FP32 training on CPU → W8A8 / W4A4 post-training quantization → exported parameter memories → FPGA inference.**
+
+| Part to explain | Code to point to | What it does |
+|---|---|---|
+| Training examples | [`structured_dataset.py`](python/mazebits/structured_dataset.py) and [dataset audit](results/dataset-v2/README.md) | Generates random obstacles, barriers, and winding corridors; keeps layouts in separate training, validation, and reserved-test splits. |
+| BFS teacher | [`reference.py`](python/mazebits/reference.py), `bfs_distances` and `optimal_actions` | Computes shortest distances and labels every equally optimal next move. |
+| CNN and training objective | [`model.py`](python/mazebits/model.py), `PolicyCNN` and `optimal_set_loss` | Maps three binary input planes to four action scores; the loss favors the set of BFS-approved actions. |
+| Weight updates and model selection | [`training.py`](python/mazebits/training.py), `train` | Calls `loss.backward()` and `optimizer.step()` for backpropagation and Adam updates; selects the checkpoint by validation route success, then validation loss. |
+| Quantization and memory export | [`quantize.py`](python/quantize.py) and [`quantized_io.py`](python/mazebits/quantized_io.py), `save_quantized` | Calibrates using training data, converts the same FP32 checkpoint to both precisions, and exports integer weights and biases. |
+| Hardware inference | [`mazebits_cnn.v`](rtl/mazebits_cnn.v), `$readmemh` and the control FSM | Loads the exported parameter memories and computes actions using fixed weights on the FPGA. |
+
+Training happens on the laptop. BFS supplies teacher labels and evaluation references; it does not guide or repair the agents' moves during FPGA inference. See [the training improvement results](results/policy-improvement/README.md) for the original-versus-improved comparison on the same validation routes.
 
 ## How to run the project
 
