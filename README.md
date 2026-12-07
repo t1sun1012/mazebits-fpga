@@ -14,7 +14,7 @@ All three team members work together on implementation, review, testing, and the
 
 ## Project demo video
 
-[Watch the MazeBits project demo on YouTube](https://www.youtube.com/watch?v=KEeiyAaynp4).
+[Watch the MazeBits project demo on YouTube](https://www.youtube.com/watch?v=HEOCfUpyBnY).
 
 ## Project presentation
 
