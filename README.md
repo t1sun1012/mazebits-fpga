@@ -6,9 +6,9 @@ An EC311 project that combines machine learning, fixed-point Verilog inference, 
 
 ## Team members
 
-- **Yuzhe Sun:** Model training.
-- **Jack Xue:** Implemented the model in Verilog on the FPGA.
-- **Tyler Chen:** Testing.
+- **Yuzhe Sun:** Trained the CNN model using PyTorch.
+- **Jack Xue:** Implemented the CNN in Verilog for inference on the FPGA.
+- **Tyler Chen:** Tested the system to verify correct functionality.
 
 ## Project demo video
 
