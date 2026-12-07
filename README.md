@@ -6,11 +6,9 @@ An EC311 project that combines machine learning, fixed-point Verilog inference, 
 
 ## Team members
 
-- Yuzhe Sun
-- Jack Xue
-- Tyler Chen
-
-All three team members work together on implementation, review, testing, and the demonstration.
+- **Yuzhe Sun:** Model training.
+- **Jack Xue:** Implemented the model in Verilog on the FPGA.
+- **Tyler Chen:** Testing.
 
 ## Project demo video
 
