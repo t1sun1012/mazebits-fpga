@@ -13,6 +13,7 @@ An EC311 project that combines machine learning, fixed-point Verilog inference, 
 ## Project demo video
 
 [Watch the MazeBits project demo on YouTube](https://www.youtube.com/watch?v=HEOCfUpyBnY).
+https://www.youtube.com/watch?v=HEOCfUpyBnY
 
 ## Project presentation
 
